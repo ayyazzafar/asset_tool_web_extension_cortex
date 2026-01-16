@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Maximize2, Minimize2, Minus } from 'lucide-react';
 import { QuickActions } from './QuickActions';
 import { ChatInput } from './ChatInput';
 import { MessageList } from './MessageList';
@@ -33,6 +33,8 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
   const { apiKey, selectedModel, lastLanguage } = useSettingsStore();
 
   const [abortController, setAbortController] = useState<AbortController | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
 
   // Initialize conversation on mount
   useEffect(() => {
@@ -48,13 +50,17 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        if (isExpanded) {
+          setIsExpanded(false);
+        } else {
+          onClose();
+        }
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, isExpanded]);
 
   // Clean up abort controller on unmount
   useEffect(() => {
@@ -168,13 +174,87 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
     setStreaming(false);
   }, [abortController, setStreaming]);
 
+  const toggleExpand = () => {
+    setIsExpanded(!isExpanded);
+    setIsMinimized(false);
+  };
+
+  const toggleMinimize = () => {
+    setIsMinimized(!isMinimized);
+  };
+
+  // Minimized view
+  if (isMinimized) {
+    return (
+      <div
+        data-cortex="modal-minimized"
+        className={`
+          fixed bottom-4 right-4 z-[2147483646]
+          rounded-xl shadow-2xl
+          ${isDark ? 'bg-gray-900 text-gray-100' : 'bg-white text-gray-900'}
+        `}
+      >
+        <div
+          className={`
+            flex items-center gap-3 px-4 py-3
+            cursor-pointer
+          `}
+          onClick={toggleMinimize}
+        >
+          <div className="flex items-center gap-2">
+            <span className="font-semibold">Cortex</span>
+            <span
+              className={`
+                text-xs px-2 py-0.5 rounded-full
+                ${isDark ? 'bg-purple-900/50 text-purple-300' : 'bg-purple-100 text-purple-700'}
+              `}
+            >
+              AI
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleMinimize();
+              }}
+              className={`
+                p-1.5 rounded-lg transition-colors
+                ${isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}
+              `}
+              title="Restore"
+            >
+              <Maximize2 className="w-4 h-4" />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              className={`
+                p-1.5 rounded-lg transition-colors
+                ${isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}
+              `}
+              title="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       data-cortex="modal-backdrop"
-      className="fixed inset-0 z-[2147483646] flex items-center justify-center"
+      className={`
+        fixed inset-0 z-[2147483646] flex items-center justify-center
+        ${isExpanded ? '' : ''}
+      `}
       style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', backdropFilter: 'blur(4px)' }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
+        if (e.target === e.currentTarget && !isExpanded) {
           onClose();
         }
       }}
@@ -182,10 +262,13 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
       <div
         data-cortex="modal"
         className={`
-          relative w-full max-w-2xl max-h-[80vh]
-          rounded-2xl shadow-2xl
-          flex flex-col
-          animate-scale-in
+          relative flex flex-col
+          shadow-2xl
+          transition-all duration-300 ease-in-out
+          ${isExpanded
+            ? 'w-full h-full rounded-none'
+            : 'w-full max-w-2xl max-h-[80vh] rounded-2xl animate-scale-in'
+          }
           ${isDark ? 'bg-gray-900 text-gray-100' : 'bg-white text-gray-900'}
         `}
         onClick={(e) => e.stopPropagation()}
@@ -194,7 +277,7 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
         <div
           className={`
             flex items-center justify-between
-            px-6 py-4 border-b
+            px-6 py-4 border-b flex-shrink-0
             ${isDark ? 'border-gray-800' : 'border-gray-200'}
           `}
         >
@@ -209,22 +292,52 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
               AI
             </span>
           </div>
-          <button
-            onClick={onClose}
-            className={`
-              p-2 rounded-lg transition-colors
-              ${isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}
-            `}
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {/* Minimize button */}
+            <button
+              onClick={toggleMinimize}
+              className={`
+                p-2 rounded-lg transition-colors
+                ${isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}
+              `}
+              title="Minimize"
+            >
+              <Minus className="w-5 h-5" />
+            </button>
+            {/* Expand/Collapse button */}
+            <button
+              onClick={toggleExpand}
+              className={`
+                p-2 rounded-lg transition-colors
+                ${isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}
+              `}
+              title={isExpanded ? 'Restore' : 'Expand'}
+            >
+              {isExpanded ? (
+                <Minimize2 className="w-5 h-5" />
+              ) : (
+                <Maximize2 className="w-5 h-5" />
+              )}
+            </button>
+            {/* Close button */}
+            <button
+              onClick={onClose}
+              className={`
+                p-2 rounded-lg transition-colors
+                ${isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}
+              `}
+              title="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Selected text preview - only show if there's text */}
         {hasSelectedText && (
           <div
             className={`
-              px-6 py-3 border-b text-sm
+              px-6 py-3 border-b text-sm flex-shrink-0
               ${isDark ? 'border-gray-800 bg-gray-800/50' : 'border-gray-100 bg-gray-50'}
             `}
           >
@@ -239,16 +352,23 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
 
         {/* Quick actions - only show if there's selected text */}
         {hasSelectedText && !currentConversation?.messages.length && (
-          <QuickActions
-            onAction={handleQuickAction}
-            isLoading={isStreaming}
-            isDark={isDark}
-            lastLanguage={lastLanguage}
-          />
+          <div className="flex-shrink-0">
+            <QuickActions
+              onAction={handleQuickAction}
+              isLoading={isStreaming}
+              isDark={isDark}
+              lastLanguage={lastLanguage}
+            />
+          </div>
         )}
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto min-h-[200px] max-h-[400px]">
+        <div
+          className={`
+            flex-1 overflow-y-auto
+            ${isExpanded ? 'min-h-0' : 'min-h-[200px] max-h-[400px]'}
+          `}
+        >
           <MessageList
             messages={currentConversation?.messages || []}
             streamingContent={streamingContent}
@@ -261,7 +381,7 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
         {error && (
           <div
             className={`
-              mx-6 my-2 px-4 py-2 rounded-lg text-sm
+              mx-6 my-2 px-4 py-2 rounded-lg text-sm flex-shrink-0
               ${isDark ? 'bg-red-900/50 text-red-300' : 'bg-red-50 text-red-700'}
             `}
           >
@@ -281,7 +401,7 @@ export function ChatModal({ isDark, onClose }: ChatModalProps) {
         )}
 
         {/* Input */}
-        <div className={`border-t ${isDark ? 'border-gray-800' : 'border-gray-200'}`}>
+        <div className={`border-t flex-shrink-0 ${isDark ? 'border-gray-800' : 'border-gray-200'}`}>
           <ChatInput
             onSend={handleSendMessage}
             onCancel={handleCancel}
